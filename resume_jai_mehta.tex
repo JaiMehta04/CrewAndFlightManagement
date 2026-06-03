@@ -1,0 +1,125 @@
+\documentclass[10pt,a4paper]{article}
+
+% ----- Layout & typography (ATS-friendly: simple, single-column) -----
+\usepackage[left=0.5in,right=0.5in,top=0.4in,bottom=0.4in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{ragged2e}
+\RaggedRight
+
+% ----- Links & lists -----
+\usepackage[hidelinks]{hyperref}
+\usepackage{enumitem}
+\setlist[itemize]{leftmargin=*, topsep=1pt, itemsep=1pt, parsep=0pt, partopsep=0pt}
+
+% ----- Section titles (ATS-friendly: standard headings with simple rule) -----
+\usepackage{titlesec}
+\titleformat{\section}{\large\bfseries}{}{0pt}{}[\vspace{-2pt}\titlerule]
+\titlespacing{\section}{0pt}{4pt}{2pt}
+
+% ----- Global spacing -----
+\setlength{\parskip}{2pt}
+\setlength{\parindent}{0pt}
+\linespread{0.96}\selectfont
+\pagenumbering{gobble}
+
+\begin{document}
+
+%--------------------%
+% Header
+%--------------------%
+\begin{center}
+{\LARGE \textbf{Jai Mehta}}\\[2pt]
+Bharuch, Gujarat, India\\[1pt]
++91 88668 50458 \quad | \quad
+\href{mailto:mehtajaid@gmail.com}{mehtajaid@gmail.com} \quad | \quad
+\href{https://linkedin.com/in/jai-mehta-00696b236}{LinkedIn} \quad | \quad
+\href{https://github.com/JaiMehta04}{GitHub} \quad | \quad
+\href{https://jaimehta04.github.io/portfolio/}{Portfolio}
+\end{center}
+
+%--------------------%
+\section*{Summary}
+%--------------------%
+M.Tech.\ (Data Science) graduate with 10+ months of industry experience at \textbf{John Deere}, building production ML systems, serverless cloud platforms, and intelligent automation tools. Strong track record in semantic search, computer vision, multi-agent LLM systems, and full-stack data engineering (AWS, PostgreSQL, Terraform). Passionate about solving complex problems at the intersection of AI and software engineering.
+
+%--------------------%
+\section*{Technical Skills}
+%--------------------%
+\textbf{Languages:} Python, SQL, C++, Java \\
+\textbf{ML \& AI:} PyTorch, TensorFlow, scikit-learn, OpenCV, FAISS, Sentence Transformers, LangChain, ChromaDB, Hugging Face, RAG \\
+\textbf{Cloud \& DevOps:} AWS (Lambda, S3, EventBridge, IAM, VPC, Aurora, Secrets Manager), Terraform, Docker, GitHub Actions, Azure DevOps \\
+\textbf{Data Engineering:} Databricks, Delta Lake, PostgreSQL, MySQL, Pandas, NumPy, Plotly, Streamlit \\
+\textbf{Frameworks:} FastAPI, Plotly Dash, Flask \\
+\textbf{Domains:} Computer Vision, NLP, Generative AI, Semantic Search, Serverless Architecture, Data Visualization, MLOps
+
+%--------------------%
+\section*{Work Experience}
+%--------------------%
+\textbf{Data Science Intern} \hfill \textbf{Aug 2025 — Present}\\
+\textit{John Deere Technology Centre India (JDTCI), Pune}
+\begin{itemize}
+  \item Designed and deployed a \textbf{semantic search engine} using Sentence Transformers + FAISS with CLIP embeddings, reducing query latency from \textbf{7.2s to under 1s} via IVF indexing and multi-level caching.
+  \item Built an end-to-end data request platform using Databricks SQL, Delta Lake, and AWS S3, eliminating manual workflows and cutting data access turnaround by \textbf{60\%}.
+  \item Developed production REST APIs with Docker-based CI/CD pipelines (GitHub Actions), enabling automated testing and reproducible deployments across staging and production.
+  \item Architected a \textbf{full-stack validation platform} (Perception Lab Infrastructure) with 4 interactive dashboard pages, a serverless event-driven pipeline, and 15+ automated visualization builders — enabling engineers to submit test configs, auto-process results, and perform multi-condition analysis.
+  \item Implemented an \textbf{event-driven serverless pipeline} (AWS Lambda + EventBridge) for automated data ingestion, parsing, and storage into Aurora PostgreSQL with structured JSONB metrics.
+  \item Provisioned cloud infrastructure via \textbf{Terraform} (Lambda, VPC peering, cross-account EventBridge, IAM), managing multi-account AWS deployments with proper security boundaries.
+\end{itemize}
+
+\vspace{4pt}
+\textbf{Research Intern} \hfill \textbf{Dec 2023 — Mar 2024}\\
+\textit{ISRO — Space Applications Centre (SAC), Ahmedabad}
+\begin{itemize}
+  \item Designed and simulated a Quantum Key Distribution (QKD) network architecture in Python for a satellite communication research initiative.
+  \item Benchmarked cryptographic protocols and validated the feasibility of the proposed quantum-secure framework under realistic channel conditions.
+\end{itemize}
+
+%--------------------%
+\section*{Projects}
+%--------------------%
+\textbf{AI Code Review Agent — Multi-Agent LLM System} \hfill Apr 2026\\
+\href{https://github.com/JaiMehta04/CodeReviewAgent}{GitHub}
+\begin{itemize}
+  \item Built a multi-agent code review system (VS Code extension + FastAPI backend) orchestrating \textbf{4 specialized LLM agents} with consensus-based scoring and deduplication.
+  \item Integrated AST-based static analysis with RAG-enhanced prompts (ChromaDB), combining cyclomatic complexity metrics with LLM-generated insights for hybrid code review.
+  \item Achieved measurable \textbf{precision, recall, and F1} against human-annotated ground-truth datasets across bug, security, performance, and style categories.
+\end{itemize}
+
+\vspace{2pt}
+\textbf{Face Detection Optimization — Computer Vision Research} \hfill May 2025 — Jul 2025\\
+\href{https://github.com/JaiMehta04/FaceDetection}{GitHub} \quad | \quad \href{https://facedetection-anonymization.streamlit.app/}{Live Demo}
+\begin{itemize}
+  \item Benchmarked 6 detectors on WIDER FACE (3,226 images, 39,123 faces); achieved \textbf{0.89 F1} and \textbf{94\% precision} via tiled multi-scale inference pipeline.
+  \item Designed AdaSR-Face — a confidence-guided super-resolution cascade (Real-ESRGAN) recovering \textbf{+11pp recall} on sub-32px faces.
+  \item Published systematic failure analysis identifying sub-32px resolution as the dominant miss category (\textbf{94\% of false negatives}).
+\end{itemize}
+
+\vspace{2pt}
+\textbf{Lane and Vehicle Detection for Autonomous Driving} \hfill Sep 2024 — Nov 2024\\
+\href{https://github.com/JaiMehta04/lane-vehicle-detection}{GitHub} \quad | \quad \href{https://lane-vehicle-detection-jai.streamlit.app/}{Live Demo}
+\begin{itemize}
+  \item Built a real-time detection pipeline combining sliding window search, SVM classification, and heatmap-based tracking with false-positive suppression on dashcam video.
+\end{itemize}
+
+%--------------------%
+\section*{Education}
+%--------------------%
+\textbf{M.Tech.\ in Computer Science and Engineering (Data Science)} \hfill Aug 2024 — Jun 2026\\
+Sardar Vallabhbhai National Institute of Technology (SVNIT), Surat \quad | \quad \textbf{CGPA: 8.92/10}
+
+\vspace{2pt}
+\textbf{B.Tech.\ in Information Technology} \hfill Jul 2020 — May 2024\\
+Dharmsinh Desai University (DDU), Nadiad \quad | \quad \textbf{CPI: 9.28/10} \quad | \quad Silver Medalist
+
+%--------------------%
+\section*{Certifications \& Achievements}
+%--------------------%
+\begin{itemize}
+  \item \textbf{GATE} qualified in 3 attempts — DS\&AI 2024: 532, CS 2024: 483, CS 2023: 472.
+  \item \textbf{Silver Medalist} — B.Tech.\ Information Technology, DDU (2024).
+\end{itemize}
+
+\end{document}

@@ -1,0 +1,903 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SkyLine Crew Management</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✈️</text></svg>">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --primary: #6366f1;
+            --primary-light: #818cf8;
+            --accent: #38bdf8;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --bg-dark: #0f172a;
+            --bg-card: #1e293b;
+            --bg-hover: #334155;
+            --border: #334155;
+            --text: #e2e8f0;
+            --text-muted: #94a3b8;
+            --text-dim: #64748b;
+        }
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: var(--bg-dark);
+            color: var(--text);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Animations */
+        @keyframes spin { to { transform: rotate(360deg); } }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes slideRight { from { opacity: 0; transform: translateX(-20px); } to { opacity: 1; transform: translateX(0); } }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+        @keyframes countUp { from { opacity: 0; transform: scale(0.5); } to { opacity: 1; transform: scale(1); } }
+        @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+        .animate-in { animation: fadeIn 0.4s ease forwards; }
+
+        /* Toast Notifications */
+        .toast-container {
+            position: fixed;
+            top: 80px;
+            right: 20px;
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+        .toast {
+            padding: 0.8rem 1.2rem;
+            border-radius: 0.5rem;
+            font-size: 0.85rem;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            animation: slideRight 0.3s ease;
+            min-width: 280px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            transition: opacity 0.3s, transform 0.3s;
+        }
+        .toast-success { background: #064e3b; border: 1px solid var(--success); color: #6ee7b7; }
+        .toast-error { background: #450a0a; border: 1px solid var(--danger); color: #fca5a5; }
+        .toast-info { background: #1e3a5f; border: 1px solid var(--accent); color: #7dd3fc; }
+        .toast-warning { background: #422006; border: 1px solid var(--warning); color: #fcd34d; }
+
+        /* Modal */
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.7);
+            backdrop-filter: blur(4px);
+            z-index: 1000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 2rem;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
+        }
+        .modal-overlay.active { opacity: 1; pointer-events: all; }
+        .modal {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 1rem;
+            width: 100%;
+            max-width: 550px;
+            max-height: 80vh;
+            overflow-y: auto;
+            padding: 2rem;
+            transform: scale(0.9);
+            transition: transform 0.3s;
+        }
+        .modal-overlay.active .modal { transform: scale(1); }
+        .modal h3 { margin-bottom: 1.5rem; font-size: 1.3rem; }
+        .modal-actions { display: flex; gap: 0.8rem; margin-top: 1.5rem; justify-content: flex-end; }
+
+        /* Tour */
+        .tour-overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.8);
+            z-index: 5000;
+            display: none;
+        }
+        .tour-overlay.active { display: block; }
+        .tour-tooltip {
+            position: fixed;
+            background: var(--bg-card);
+            border: 2px solid var(--primary);
+            border-radius: 1rem;
+            padding: 1.5rem;
+            max-width: 380px;
+            z-index: 5001;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+            animation: fadeIn 0.3s ease;
+        }
+        .tour-tooltip h4 { color: var(--accent); margin-bottom: 0.5rem; font-size: 1.1rem; }
+        .tour-tooltip p { color: var(--text-muted); font-size: 0.9rem; line-height: 1.5; }
+        .tour-tooltip .tour-step { color: var(--text-dim); font-size: 0.75rem; margin-top: 1rem; }
+        .tour-tooltip .tour-actions { display: flex; gap: 0.5rem; margin-top: 1rem; }
+        .tour-highlight {
+            position: relative;
+            z-index: 5001;
+            box-shadow: 0 0 0 4px var(--primary), 0 0 20px rgba(99,102,241,0.5);
+            border-radius: 0.5rem;
+        }
+
+        /* Navbar */
+        .navbar {
+            background: var(--bg-card);
+            padding: 0.8rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+        .navbar-brand { display: flex; align-items: center; gap: 0.8rem; }
+        .navbar-brand h1 {
+            font-size: 1.3rem;
+            background: linear-gradient(135deg, var(--accent), var(--primary-light));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .navbar-brand .live-indicator {
+            width: 8px; height: 8px;
+            background: var(--success);
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+        .navbar .user-info { display: flex; align-items: center; gap: 0.8rem; }
+        .navbar .user-info .avatar {
+            width: 32px; height: 32px;
+            background: linear-gradient(135deg, var(--primary), var(--accent));
+            border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-weight: 700; font-size: 0.8rem;
+        }
+        .quick-actions { display: flex; gap: 0.5rem; }
+
+        /* Buttons */
+        .btn {
+            padding: 0.5rem 1rem;
+            border: none;
+            border-radius: 0.5rem;
+            cursor: pointer;
+            font-size: 0.85rem;
+            font-weight: 600;
+            transition: all 0.2s;
+        }
+        .btn:active { transform: scale(0.95); }
+        .btn-primary { background: linear-gradient(135deg, #3b82f6, #6366f1); color: white; }
+        .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(99, 102, 241, 0.4); }
+        .btn-danger { background: var(--danger); color: white; }
+        .btn-success { background: var(--success); color: white; }
+        .btn-warning { background: var(--warning); color: #1e293b; }
+        .btn-ghost { background: transparent; border: 1px solid var(--border); color: var(--text-muted); }
+        .btn-ghost:hover { background: var(--bg-hover); color: var(--text); }
+        .btn-sm { padding: 0.3rem 0.7rem; font-size: 0.75rem; }
+        .btn-lg { padding: 0.7rem 1.5rem; font-size: 1rem; }
+
+        /* Login */
+        .login-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 2rem;
+            background: radial-gradient(ellipse at top, #1e293b 0%, #0f172a 70%);
+        }
+        .login-wrapper { display: flex; gap: 3rem; align-items: center; max-width: 900px; width: 100%; }
+        .login-hero { flex: 1; animation: fadeIn 0.8s ease; }
+        .login-hero h2 {
+            font-size: 2.5rem; line-height: 1.2; margin-bottom: 1rem;
+            background: linear-gradient(135deg, var(--accent), var(--primary-light));
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+        }
+        .login-hero p { color: var(--text-muted); font-size: 1.05rem; line-height: 1.6; margin-bottom: 1.5rem; }
+        .login-features { list-style: none; }
+        .login-features li { padding: 0.5rem 0; color: var(--text-muted); font-size: 0.9rem; display: flex; align-items: center; gap: 0.6rem; }
+        .login-features li::before { content: '✓'; color: var(--success); font-weight: 700; }
+        .login-box {
+            background: var(--bg-card); padding: 2.5rem; border-radius: 1rem;
+            width: 100%; max-width: 380px; border: 1px solid var(--border); animation: slideUp 0.6s ease;
+        }
+        .login-box h2 {
+            text-align: center; margin-bottom: 0.3rem; font-size: 1.6rem;
+            background: linear-gradient(135deg, var(--accent), var(--primary-light));
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+        }
+        .login-box .subtitle { text-align: center; color: var(--text-dim); margin-bottom: 1.8rem; font-size: 0.9rem; }
+        .form-group { margin-bottom: 1.2rem; }
+        .form-group label { display: block; margin-bottom: 0.4rem; color: var(--text-muted); font-size: 0.85rem; font-weight: 500; }
+        .form-group input, .form-group select, .form-group textarea {
+            width: 100%; padding: 0.7rem 1rem; background: var(--bg-dark);
+            border: 1px solid var(--border); border-radius: 0.5rem;
+            color: var(--text); font-size: 0.95rem; transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        .form-group input:focus, .form-group select:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(99,102,241,0.15); }
+        .login-box .btn { width: 100%; padding: 0.8rem; font-size: 1rem; margin-top: 0.5rem; }
+        .login-error { color: var(--danger); font-size: 0.85rem; text-align: center; margin-top: 0.5rem; }
+        .demo-creds { background: var(--bg-dark); padding: 1rem; border-radius: 0.5rem; margin-top: 1.5rem; font-size: 0.8rem; color: var(--text-dim); border: 1px solid var(--border); }
+        .demo-creds code { color: var(--accent); }
+
+        /* Main Layout */
+        .main-container { display: none; }
+        .app-layout { display: flex; min-height: calc(100vh - 57px); }
+        .sidebar {
+            width: 240px; background: var(--bg-card); border-right: 1px solid var(--border);
+            padding: 1rem 0; position: sticky; top: 57px; height: calc(100vh - 57px); overflow-y: auto;
+        }
+        .sidebar-section { padding: 0.5rem 1rem; margin-top: 0.5rem; }
+        .sidebar-section .section-label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-dim); margin-bottom: 0.5rem; padding-left: 0.5rem; }
+        .nav-item {
+            display: flex; align-items: center; gap: 0.7rem;
+            padding: 0.6rem 1rem; border-radius: 0.5rem; cursor: pointer;
+            color: var(--text-muted); font-size: 0.88rem; font-weight: 500;
+            transition: all 0.2s; margin-bottom: 0.2rem;
+        }
+        .nav-item:hover { background: var(--bg-hover); color: var(--text); }
+        .nav-item.active { background: rgba(99,102,241,0.15); color: var(--primary-light); }
+        .nav-item .icon { font-size: 1.1rem; width: 1.5rem; text-align: center; }
+        .nav-item .badge-count { margin-left: auto; background: var(--danger); color: white; padding: 0.1rem 0.4rem; border-radius: 1rem; font-size: 0.7rem; font-weight: 700; }
+        .main-content { flex: 1; padding: 1.5rem 2rem; overflow-y: auto; }
+
+        /* Welcome Banner */
+        .welcome-banner {
+            background: linear-gradient(135deg, rgba(99,102,241,0.15), rgba(56,189,248,0.1));
+            border: 1px solid rgba(99,102,241,0.3); border-radius: 1rem;
+            padding: 1.5rem 2rem; margin-bottom: 1.5rem;
+            display: flex; justify-content: space-between; align-items: center;
+            animation: fadeIn 0.5s ease;
+        }
+        .welcome-banner h2 { font-size: 1.3rem; margin-bottom: 0.3rem; }
+        .welcome-banner p { color: var(--text-muted); font-size: 0.9rem; }
+        .welcome-banner .time { color: var(--text-dim); font-size: 0.8rem; margin-top: 0.3rem; }
+
+        /* Stats */
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+        .stat-card {
+            background: var(--bg-card); padding: 1.3rem 1.5rem; border-radius: 0.75rem;
+            border: 1px solid var(--border); transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .stat-card:hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(0,0,0,0.2); }
+        .stat-card .header { display: flex; justify-content: space-between; align-items: center; }
+        .stat-card .label { color: var(--text-dim); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; }
+        .stat-card .icon-bg { width: 36px; height: 36px; border-radius: 0.5rem; display: flex; align-items: center; justify-content: center; font-size: 1.2rem; }
+        .stat-card .value { font-size: 2rem; font-weight: 700; margin-top: 0.5rem; animation: countUp 0.5s ease; }
+        .stat-card .trend { font-size: 0.75rem; margin-top: 0.3rem; }
+
+        /* Charts */
+        .chart-container { background: var(--bg-card); border: 1px solid var(--border); border-radius: 0.75rem; padding: 1.5rem; margin-bottom: 1.5rem; }
+        .chart-container h4 { color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1rem; }
+        .bar-chart { display: flex; align-items: flex-end; gap: 0.8rem; height: 150px; padding: 0 0.5rem; }
+        .bar-item { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 0.3rem; }
+        .bar { width: 100%; max-width: 50px; border-radius: 0.3rem 0.3rem 0 0; transition: height 1s ease; min-height: 4px; }
+        .bar-label { font-size: 0.7rem; color: var(--text-dim); }
+        .bar-value { font-size: 0.75rem; font-weight: 600; }
+
+        /* Tables */
+        .table-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; gap: 0.8rem; }
+        .table-header h3 { font-size: 1.1rem; }
+        .search-box { display: flex; align-items: center; background: var(--bg-dark); border: 1px solid var(--border); border-radius: 0.5rem; padding: 0.4rem 0.8rem; gap: 0.5rem; }
+        .search-box input { background: transparent; border: none; color: var(--text); font-size: 0.85rem; width: 180px; outline: none; }
+        .filter-pills { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+        .filter-pill {
+            padding: 0.3rem 0.8rem; border-radius: 1rem; font-size: 0.75rem; font-weight: 500;
+            cursor: pointer; background: var(--bg-dark); border: 1px solid var(--border); color: var(--text-muted); transition: all 0.2s;
+        }
+        .filter-pill:hover, .filter-pill.active { background: rgba(99,102,241,0.15); border-color: var(--primary); color: var(--primary-light); }
+        .table-container { background: var(--bg-card); border-radius: 0.75rem; border: 1px solid var(--border); overflow: hidden; }
+        table { width: 100%; border-collapse: collapse; }
+        th { text-align: left; padding: 0.8rem 1rem; color: var(--text-dim); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; border-bottom: 1px solid var(--border); background: rgba(15,23,42,0.5); }
+        td { padding: 0.7rem 1rem; border-bottom: 1px solid rgba(51,65,85,0.5); font-size: 0.88rem; }
+        tr { transition: background 0.2s; }
+        tr:hover td { background: rgba(15,23,42,0.5); }
+        .row-actions { display: flex; gap: 0.3rem; }
+
+        /* Badges */
+        .badge { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.2rem 0.6rem; border-radius: 1rem; font-size: 0.73rem; font-weight: 600; }
+        .badge-green { background: #064e3b; color: #6ee7b7; }
+        .badge-blue { background: #1e3a5f; color: #7dd3fc; }
+        .badge-yellow { background: #422006; color: #fcd34d; }
+        .badge-red { background: #450a0a; color: #fca5a5; }
+        .badge-purple { background: #2e1065; color: #c4b5fd; }
+        .badge-gray { background: #1f2937; color: #9ca3af; }
+
+        /* Fatigue */
+        .fatigue-card { background: var(--bg-card); padding: 1.5rem; border-radius: 0.75rem; border: 1px solid var(--border); margin-bottom: 1rem; animation: fadeIn 0.4s ease; }
+        .fatigue-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+        .fatigue-score { font-size: 3rem; font-weight: 800; }
+        .fatigue-bar { width: 100%; height: 12px; background: var(--bg-dark); border-radius: 6px; overflow: hidden; margin: 0.8rem 0; }
+        .fatigue-bar-fill { height: 100%; border-radius: 6px; transition: width 1s ease; }
+        .factors-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 0.6rem; margin-top: 1rem; }
+        .factor { background: var(--bg-dark); padding: 0.7rem; border-radius: 0.5rem; }
+        .factor .name { font-size: 0.72rem; color: var(--text-dim); text-transform: uppercase; }
+        .factor .val { font-size: 1.1rem; font-weight: 600; margin-top: 0.2rem; }
+
+        /* Crew Suggestions */
+        .crew-suggestion {
+            display: flex; align-items: center; gap: 1rem;
+            background: var(--bg-dark); padding: 0.8rem 1rem; border-radius: 0.5rem;
+            margin-bottom: 0.5rem; transition: transform 0.2s, box-shadow 0.2s; cursor: pointer;
+        }
+        .crew-suggestion:hover { transform: translateX(4px); box-shadow: -4px 0 0 var(--primary); }
+        .crew-suggestion .rank {
+            width: 2rem; height: 2rem;
+            background: linear-gradient(135deg, #3b82f6, #6366f1);
+            border-radius: 50%; display: flex; align-items: center; justify-content: center;
+            font-weight: 700; font-size: 0.85rem; flex-shrink: 0;
+        }
+        .crew-suggestion .score { margin-left: auto; font-size: 1.2rem; font-weight: 700; color: var(--success); }
+
+        /* Detail Panel */
+        .detail-panel { background: var(--bg-card); border: 1px solid var(--border); border-radius: 0.75rem; padding: 1.5rem; margin-bottom: 1rem; animation: fadeIn 0.3s ease; }
+
+        /* Timeline */
+        .timeline { position: relative; padding-left: 2rem; }
+        .timeline::before { content: ''; position: absolute; left: 0.6rem; top: 0; bottom: 0; width: 2px; background: var(--border); }
+        .timeline-item { position: relative; padding-bottom: 1.2rem; animation: fadeIn 0.4s ease; }
+        .timeline-item::before { content: ''; position: absolute; left: -1.65rem; top: 0.3rem; width: 10px; height: 10px; border-radius: 50%; background: var(--primary); border: 2px solid var(--bg-dark); }
+        .timeline-item .time { font-size: 0.75rem; color: var(--text-dim); }
+        .timeline-item .event { font-size: 0.88rem; margin-top: 0.2rem; }
+
+        /* Empty & Recommendation */
+        .empty-state { text-align: center; padding: 3rem; color: var(--text-dim); }
+        .empty-state .icon { font-size: 3rem; margin-bottom: 0.5rem; }
+        .recommendation { background: #064e3b; border: 1px solid var(--success); padding: 1rem; border-radius: 0.5rem; margin-top: 1rem; font-size: 0.9rem; color: #6ee7b7; }
+        .recommendation.warning { background: #422006; border-color: var(--warning); color: #fcd34d; }
+        .recommendation.danger { background: #450a0a; border-color: var(--danger); color: #fca5a5; }
+        .section-title { font-size: 1rem; font-weight: 600; margin: 1.5rem 0 0.8rem; color: var(--text-muted); }
+
+        /* Loading */
+        .spinner { display: inline-block; width: 1.2rem; height: 1.2rem; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.6s linear infinite; }
+        .skeleton { background: linear-gradient(90deg, var(--bg-hover) 25%, #3f4f63 50%, var(--bg-hover) 75%); background-size: 200% 100%; animation: shimmer 1.5s infinite; border-radius: 0.5rem; height: 1rem; }
+
+        /* Activity */
+        .activity-item { display: flex; gap: 0.8rem; padding: 0.6rem 0; border-bottom: 1px solid rgba(51,65,85,0.3); font-size: 0.85rem; }
+        .activity-item .dot { width: 8px; height: 8px; border-radius: 50%; margin-top: 0.4rem; flex-shrink: 0; }
+
+        /* Command Palette */
+        .command-palette {
+            position: fixed; top: 15%; left: 50%; transform: translateX(-50%);
+            width: 100%; max-width: 500px; background: var(--bg-card);
+            border: 1px solid var(--border); border-radius: 1rem;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.5); z-index: 2000; display: none; overflow: hidden;
+        }
+        .command-palette.active { display: block; animation: fadeIn 0.2s ease; }
+        .command-palette input { width: 100%; padding: 1rem 1.5rem; background: transparent; border: none; border-bottom: 1px solid var(--border); color: var(--text); font-size: 1rem; outline: none; }
+        .command-list { max-height: 300px; overflow-y: auto; padding: 0.5rem; }
+        .command-item { display: flex; align-items: center; gap: 0.8rem; padding: 0.6rem 1rem; border-radius: 0.5rem; cursor: pointer; font-size: 0.9rem; color: var(--text-muted); }
+        .command-item:hover, .command-item.selected { background: rgba(99,102,241,0.15); color: var(--text); }
+
+        /* Responsive */
+        @media (max-width: 900px) {
+            .sidebar { display: none; }
+            .login-wrapper { flex-direction: column; }
+            .login-hero { display: none; }
+            .stats-grid { grid-template-columns: repeat(2, 1fr); }
+        }
+        @media (max-width: 600px) {
+            .stats-grid { grid-template-columns: 1fr; }
+            .main-content { padding: 1rem; }
+        }
+
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: var(--bg-dark); }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+    </style>
+</head>
+<body>
+    <div class="toast-container" id="toast-container"></div>
+
+    <div class="command-palette" id="command-palette">
+        <input type="text" id="command-input" placeholder="Type a command... (Ctrl+K)" oninput="filterCommands()" onkeydown="handleCommandKey(event)">
+        <div class="command-list" id="command-list"></div>
+    </div>
+
+    <div class="tour-overlay" id="tour-overlay"></div>
+    <div class="tour-tooltip" id="tour-tooltip" style="display:none;"></div>
+
+    <div class="modal-overlay" id="modal-overlay">
+        <div class="modal" id="modal-content"></div>
+    </div>
+
+    <!-- Login -->
+    <div id="login-screen" class="login-container">
+        <div class="login-wrapper">
+            <div class="login-hero">
+                <h2>Intelligent Crew<br>Management</h2>
+                <p>AI-powered scheduling, real-time fatigue monitoring, and conflict-free crew assignments for modern airlines.</p>
+                <ul class="login-features">
+                    <li>Fatigue scoring with 7 scientific factors</li>
+                    <li>Smart auto-scheduler ranks crew by suitability</li>
+                    <li>Real-time conflict detection across all flights</li>
+                    <li>Complete REST API with interactive docs at /docs</li>
+                    <li>Role-based access control (Admin / Crew)</li>
+                </ul>
+            </div>
+            <div class="login-box">
+                <h2>✈️ SkyLine</h2>
+                <p class="subtitle">Sign in to continue</p>
+                <div class="form-group"><label>Email</label><input type="email" id="login-email" value="admin@skyline.com" /></div>
+                <div class="form-group"><label>Password</label><input type="password" id="login-password" value="admin123" /></div>
+                <button class="btn btn-primary btn-lg" onclick="login()">Sign In →</button>
+                <div id="login-error" class="login-error"></div>
+                <div class="demo-creds">
+                    <strong>Demo Credentials:</strong><br>
+                    Admin: <code>admin@skyline.com</code> / <code>admin123</code><br>
+                    Crew: <code>captain.sharma@skyline.com</code> / <code>crew123</code>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main App -->
+    <div id="main-app" class="main-container">
+        <nav class="navbar">
+            <div class="navbar-brand">
+                <h1>✈️ SkyLine</h1>
+                <div class="live-indicator" title="System Online"></div>
+            </div>
+            <div class="quick-actions">
+                <button class="btn btn-ghost btn-sm" onclick="toggleCommandPalette()" title="Ctrl+K">⌘ Search</button>
+                <button class="btn btn-ghost btn-sm" onclick="startTour()">🎯 Tour</button>
+                <button class="btn btn-primary btn-sm" onclick="showAddFlightModal()">+ Flight</button>
+                <button class="btn btn-success btn-sm" onclick="showAddCrewModal()">+ Crew</button>
+            </div>
+            <div class="user-info">
+                <span id="user-name" style="color:var(--text-muted);font-size:0.85rem;"></span>
+                <div class="avatar" id="user-avatar"></div>
+                <span class="badge badge-blue" id="user-role"></span>
+                <button class="btn btn-danger btn-sm" onclick="logout()">Logout</button>
+            </div>
+        </nav>
+
+        <div class="app-layout">
+            <aside class="sidebar" id="sidebar">
+                <div class="sidebar-section">
+                    <div class="section-label">Overview</div>
+                    <div class="nav-item active" data-nav="dashboard"><span class="icon">📊</span> Dashboard</div>
+                    <div class="nav-item" data-nav="activity"><span class="icon">🕐</span> Activity Log</div>
+                </div>
+                <div class="sidebar-section">
+                    <div class="section-label">Operations</div>
+                    <div class="nav-item" data-nav="flights"><span class="icon">🛫</span> Flights</div>
+                    <div class="nav-item" data-nav="crew"><span class="icon">👥</span> Crew Members</div>
+                    <div class="nav-item" data-nav="assignments"><span class="icon">📋</span> Assignments</div>
+                </div>
+                <div class="sidebar-section">
+                    <div class="section-label">Intelligence</div>
+                    <div class="nav-item" data-nav="fatigue"><span class="icon">🧠</span> Fatigue Monitor</div>
+                    <div class="nav-item" data-nav="scheduler"><span class="icon">🤖</span> Auto-Scheduler</div>
+                    <div class="nav-item" data-nav="conflicts"><span class="icon">⚠️</span> Conflicts <span class="badge-count" id="conflict-count" style="display:none;">0</span></div>
+                </div>
+                <div class="sidebar-section">
+                    <div class="section-label">System</div>
+                    <div class="nav-item" data-nav="workload"><span class="icon">📈</span> Workload Analysis</div>
+                    <div class="nav-item" data-nav="api-docs"><span class="icon">📖</span> API Docs ↗</div>
+                </div>
+            </aside>
+            <main class="main-content" id="main-content"></main>
+        </div>
+    </div>
+
+    <script>
+        const API = window.location.origin + '/api/v1';
+        let token = localStorage.getItem('skyline_token') || '';
+        let currentUser = null;
+        let allFlights = [];
+        let allCrew = [];
+        let activityLog = [];
+        let commandPaletteOpen = false;
+
+        // ===== TOAST =====
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const icons = { success: '✅', error: '❌', info: 'ℹ️', warning: '⚠️' };
+            toast.className = `toast toast-${type}`;
+            toast.innerHTML = `${icons[type]} ${message}`;
+            container.appendChild(toast);
+            setTimeout(() => { toast.style.opacity = '0'; toast.style.transform = 'translateX(100px)'; setTimeout(() => toast.remove(), 300); }, 4000);
+        }
+
+        // ===== MODAL =====
+        function showModal(content) { document.getElementById('modal-content').innerHTML = content; document.getElementById('modal-overlay').classList.add('active'); }
+        function closeModal() { document.getElementById('modal-overlay').classList.remove('active'); }
+        document.getElementById('modal-overlay').addEventListener('click', e => { if (e.target === e.currentTarget) closeModal(); });
+
+        // ===== AUTH =====
+        async function login() {
+            const email = document.getElementById('login-email').value;
+            const password = document.getElementById('login-password').value;
+            try {
+                const res = await fetch(`${API}/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) });
+                if (!res.ok) throw new Error('Invalid credentials');
+                const data = await res.json();
+                token = data.access_token;
+                localStorage.setItem('skyline_token', token);
+                const userRes = await fetch(`${API}/auth/me`, { headers: authHeaders() });
+                if (!userRes.ok) throw new Error('Session expired');
+                currentUser = await userRes.json();
+                showApp();
+                showToast(`Welcome back, ${currentUser.full_name}!`, 'success');
+                logActivity('auth', `${currentUser.full_name} logged in`);
+                if (!localStorage.getItem('skyline_toured')) {
+                    setTimeout(() => { if (confirm('Welcome! Would you like a quick guided tour?')) startTour(); localStorage.setItem('skyline_toured', 'true'); }, 800);
+                }
+            } catch (e) { document.getElementById('login-error').textContent = e.message; showToast(e.message, 'error'); }
+        }
+
+        async function tryAutoLogin() {
+            if (!token) return;
+            try {
+                const res = await fetch(`${API}/auth/me`, { headers: authHeaders() });
+                if (!res.ok) throw new Error('expired');
+                currentUser = await res.json();
+                showApp();
+            } catch { localStorage.removeItem('skyline_token'); token = ''; }
+        }
+
+        function logout() { token = ''; currentUser = null; localStorage.removeItem('skyline_token'); document.getElementById('login-screen').style.display = 'flex'; document.getElementById('main-app').style.display = 'none'; }
+
+        function showApp() {
+            document.getElementById('login-screen').style.display = 'none';
+            document.getElementById('main-app').style.display = 'block';
+            document.getElementById('user-name').textContent = currentUser.full_name;
+            document.getElementById('user-avatar').textContent = currentUser.full_name.split(' ').map(n => n[0]).join('');
+            document.getElementById('user-role').textContent = currentUser.role.toUpperCase();
+            navigateTo('dashboard');
+        }
+
+        function authHeaders() { return { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' }; }
+
+        // ===== NAVIGATION =====
+        document.querySelectorAll('.nav-item').forEach(item => {
+            item.addEventListener('click', () => { const nav = item.dataset.nav; if (nav === 'api-docs') { window.open('/docs', '_blank'); return; } navigateTo(nav); });
+        });
+
+        function navigateTo(page) {
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            document.querySelector(`.nav-item[data-nav="${page}"]`)?.classList.add('active');
+            const loaders = { dashboard: loadDashboard, flights: loadFlightsPage, crew: loadCrewPage, assignments: loadAssignmentsPage, fatigue: loadFatiguePage, scheduler: loadSchedulerPage, conflicts: loadConflictsPage, workload: loadWorkloadPage, activity: loadActivityPage };
+            if (loaders[page]) loaders[page]();
+        }
+
+        // ===== COMMAND PALETTE =====
+        const commands = [
+            { label: 'Go to Dashboard', icon: '📊', action: () => navigateTo('dashboard') },
+            { label: 'View Flights', icon: '🛫', action: () => navigateTo('flights') },
+            { label: 'View Crew Members', icon: '👥', action: () => navigateTo('crew') },
+            { label: 'View Assignments', icon: '📋', action: () => navigateTo('assignments') },
+            { label: 'Open Fatigue Monitor', icon: '🧠', action: () => navigateTo('fatigue') },
+            { label: 'Open Auto-Scheduler', icon: '🤖', action: () => navigateTo('scheduler') },
+            { label: 'Check Conflicts', icon: '⚠️', action: () => navigateTo('conflicts') },
+            { label: 'Workload Analysis', icon: '📈', action: () => navigateTo('workload') },
+            { label: 'Add New Flight', icon: '➕', action: () => showAddFlightModal() },
+            { label: 'Add New Crew Member', icon: '➕', action: () => showAddCrewModal() },
+            { label: 'Open API Documentation', icon: '📖', action: () => window.open('/docs', '_blank') },
+            { label: 'Start Guided Tour', icon: '🎯', action: () => startTour() },
+            { label: 'Logout', icon: '🚪', action: () => logout() },
+        ];
+        let selectedCmd = 0;
+
+        function toggleCommandPalette() { commandPaletteOpen = !commandPaletteOpen; document.getElementById('command-palette').classList.toggle('active', commandPaletteOpen); if (commandPaletteOpen) { document.getElementById('command-input').value = ''; document.getElementById('command-input').focus(); renderCommands(commands); } }
+        function filterCommands() { const q = document.getElementById('command-input').value.toLowerCase(); selectedCmd = 0; renderCommands(commands.filter(c => c.label.toLowerCase().includes(q))); }
+        function renderCommands(list) { document.getElementById('command-list').innerHTML = list.map((c, i) => `<div class="command-item ${i === selectedCmd ? 'selected' : ''}" onclick="executeCommand('${c.label}')"><span>${c.icon}</span> ${c.label}</div>`).join(''); }
+        function handleCommandKey(e) {
+            const items = document.querySelectorAll('.command-item');
+            if (e.key === 'ArrowDown') { selectedCmd = Math.min(selectedCmd + 1, items.length - 1); filterCommands(); }
+            else if (e.key === 'ArrowUp') { selectedCmd = Math.max(selectedCmd - 1, 0); filterCommands(); }
+            else if (e.key === 'Enter') { items[selectedCmd]?.click(); }
+            else if (e.key === 'Escape') { toggleCommandPalette(); }
+        }
+        function executeCommand(label) { const cmd = commands.find(c => c.label === label); if (cmd) cmd.action(); toggleCommandPalette(); }
+        document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key === 'k') { e.preventDefault(); toggleCommandPalette(); } if (e.key === 'Escape' && commandPaletteOpen) toggleCommandPalette(); });
+
+        // ===== ACTIVITY =====
+        function logActivity(type, message) { activityLog.unshift({ type, message, time: new Date() }); if (activityLog.length > 50) activityLog.pop(); }
+
+        // ===== DASHBOARD =====
+        async function loadDashboard() {
+            const mc = document.getElementById('main-content');
+            mc.innerHTML = `<div class="welcome-banner"><div><h2>Welcome, ${currentUser.full_name} 👋</h2><p>Here's your airline operations overview</p><div class="time">🕐 ${new Date().toLocaleDateString('en-IN',{weekday:'long',year:'numeric',month:'long',day:'numeric'})} • ${new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})}</div></div><div><button class="btn btn-ghost btn-sm" onclick="loadDashboard()">↻ Refresh</button></div></div>
+            <div class="stats-grid" id="dash-stats"><div class="skeleton" style="height:100px"></div><div class="skeleton" style="height:100px"></div><div class="skeleton" style="height:100px"></div><div class="skeleton" style="height:100px"></div></div>
+            <div style="display:grid;grid-template-columns:2fr 1fr;gap:1rem;"><div class="chart-container" id="dash-chart"></div><div class="chart-container" id="dash-activity"></div></div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-top:1rem;"><div class="chart-container" id="dash-upcoming"></div><div class="chart-container" id="dash-fatigue-overview"></div></div>`;
+
+            try {
+                const [statsRes, flightsRes, crewRes] = await Promise.all([
+                    fetch(`${API}/analytics/dashboard`, { headers: authHeaders() }),
+                    fetch(`${API}/flights/`, { headers: authHeaders() }),
+                    fetch(`${API}/crew/`, { headers: authHeaders() }),
+                ]);
+                const stats = await statsRes.json();
+                allFlights = await flightsRes.json();
+                allCrew = await crewRes.json();
+
+                document.getElementById('dash-stats').innerHTML = `
+                    <div class="stat-card"><div class="header"><div class="label">Total Flights</div><div class="icon-bg" style="background:rgba(56,189,248,0.15)">🛫</div></div><div class="value" style="color:var(--accent)">${stats.total_flights}</div><div class="trend">Active operations</div></div>
+                    <div class="stat-card"><div class="header"><div class="label">Crew Members</div><div class="icon-bg" style="background:rgba(168,85,247,0.15)">👥</div></div><div class="value" style="color:#a78bfa">${stats.total_crew_members}</div><div class="trend">${stats.available_crew} available, ${stats.unavailable_crew} off-duty</div></div>
+                    <div class="stat-card"><div class="header"><div class="label">Assignments</div><div class="icon-bg" style="background:rgba(245,158,11,0.15)">📋</div></div><div class="value" style="color:var(--warning)">${stats.total_assignments}</div><div class="trend">Active crew assignments</div></div>
+                    <div class="stat-card"><div class="header"><div class="label">Utilization</div><div class="icon-bg" style="background:rgba(16,185,129,0.15)">📈</div></div><div class="value" style="color:var(--success)">${stats.crew_utilization_rate}%</div><div class="trend">${stats.crew_utilization_rate > 70 ? '↑ Good' : '↓ Needs attention'}</div></div>`;
+
+                // Chart
+                const statusData = stats.flight_status_breakdown || {};
+                const maxVal = Math.max(...Object.values(statusData), 1);
+                const colors = { scheduled:'var(--accent)', departed:'var(--warning)', arrived:'var(--success)', cancelled:'var(--danger)', delayed:'#f97316' };
+                document.getElementById('dash-chart').innerHTML = `<h4>Flight Status Distribution</h4><div class="bar-chart">${Object.entries(statusData).map(([k,v]) => `<div class="bar-item"><div class="bar-value">${v}</div><div class="bar" style="height:${(v/maxVal)*100}%;background:${colors[k]||'var(--primary)'}"></div><div class="bar-label">${k}</div></div>`).join('')}</div>`;
+
+                // Activity
+                document.getElementById('dash-activity').innerHTML = `<h4>Recent Activity</h4><div>${activityLog.length > 0 ? activityLog.slice(0,8).map(a => `<div class="activity-item"><div class="dot" style="background:${a.type==='auth'?'var(--success)':a.type==='flight'?'var(--accent)':'var(--warning)'}"></div><div><div>${a.message}</div><div style="font-size:0.72rem;color:var(--text-dim)">${timeAgo(a.time)}</div></div></div>`).join('') : '<div class="empty-state"><p>Activity appears here as you use the system</p></div>'}</div>`;
+
+                // Upcoming
+                const upcoming = allFlights.filter(f => f.status === 'scheduled').slice(0, 5);
+                document.getElementById('dash-upcoming').innerHTML = `<h4>Upcoming Flights</h4>${upcoming.map(f => `<div style="display:flex;justify-content:space-between;align-items:center;padding:0.5rem 0;border-bottom:1px solid rgba(51,65,85,0.3)"><div><strong>${f.flight_number}</strong><div style="font-size:0.78rem;color:var(--text-dim)">${f.departure_airport} → ${f.arrival_airport}</div></div><div style="text-align:right"><div style="font-size:0.8rem">${formatDate(f.departure_time)}</div><span class="badge badge-blue">${f.aircraft_type||'N/A'}</span></div></div>`).join('') || '<div class="empty-state"><p>No upcoming flights</p></div>'}`;
+
+                // Fatigue overview
+                try {
+                    const fRes = await fetch(`${API}/analytics/fatigue`, { headers: authHeaders() });
+                    const fData = await fRes.json();
+                    const rc = { LOW:0, MODERATE:0, HIGH:0, CRITICAL:0 };
+                    (fData.crew_fatigue_scores||[]).forEach(s => { rc[s.risk_level] = (rc[s.risk_level]||0) + 1; });
+                    document.getElementById('dash-fatigue-overview').innerHTML = `<h4>Fleet Fatigue Overview</h4><div style="display:grid;grid-template-columns:1fr 1fr;gap:0.5rem;margin-top:0.5rem"><div style="background:#064e3b;padding:0.8rem;border-radius:0.5rem;text-align:center"><div style="font-size:1.5rem;font-weight:700;color:#6ee7b7">${rc.LOW}</div><div style="font-size:0.72rem;color:#6ee7b7">Low Risk</div></div><div style="background:#422006;padding:0.8rem;border-radius:0.5rem;text-align:center"><div style="font-size:1.5rem;font-weight:700;color:#fcd34d">${rc.MODERATE}</div><div style="font-size:0.72rem;color:#fcd34d">Moderate</div></div><div style="background:#450a0a;padding:0.8rem;border-radius:0.5rem;text-align:center"><div style="font-size:1.5rem;font-weight:700;color:#fca5a5">${rc.HIGH}</div><div style="font-size:0.72rem;color:#fca5a5">High Risk</div></div><div style="background:#1f2937;padding:0.8rem;border-radius:0.5rem;text-align:center"><div style="font-size:1.5rem;font-weight:700;color:#9ca3af">${rc.CRITICAL}</div><div style="font-size:0.72rem;color:#9ca3af">Critical</div></div></div><div class="recommendation" style="margin-top:0.8rem;font-size:0.8rem">💡 ${fData.summary||'All crew within safe fatigue limits'}</div>`;
+                } catch { document.getElementById('dash-fatigue-overview').innerHTML = '<h4>Fleet Fatigue</h4><div class="empty-state"><p>Loading...</p></div>'; }
+                checkConflictsCount();
+            } catch(e) { mc.innerHTML = `<div class="empty-state"><div class="icon">❌</div><p>Error: ${e.message}</p></div>`; }
+        }
+
+        async function checkConflictsCount() {
+            try { const r = await fetch(`${API}/assignments/conflicts`, { headers: authHeaders() }); const d = await r.json(); const b = document.getElementById('conflict-count'); if (d.has_conflicts) { b.textContent = d.conflicts.length; b.style.display = 'inline'; } else b.style.display = 'none'; } catch {}
+        }
+
+        // ===== FLIGHTS =====
+        async function loadFlightsPage() {
+            const mc = document.getElementById('main-content');
+            mc.innerHTML = `<div class="table-header"><h3>🛫 Flight Management</h3><div style="display:flex;gap:0.8rem;align-items:center"><div class="search-box"><span class="icon">🔍</span><input type="text" id="flight-search" placeholder="Search flights..." oninput="filterFlights()"></div><div class="filter-pills" id="flight-filters"><span class="filter-pill active" data-filter="all" onclick="setFlightFilter('all')">All</span><span class="filter-pill" data-filter="scheduled" onclick="setFlightFilter('scheduled')">Scheduled</span><span class="filter-pill" data-filter="departed" onclick="setFlightFilter('departed')">Departed</span><span class="filter-pill" data-filter="arrived" onclick="setFlightFilter('arrived')">Arrived</span><span class="filter-pill" data-filter="cancelled" onclick="setFlightFilter('cancelled')">Cancelled</span></div><button class="btn btn-primary btn-sm" onclick="showAddFlightModal()">+ Add Flight</button></div></div>
+            <div class="table-container"><table><thead><tr><th>Flight #</th><th>Route</th><th>Departure</th><th>Arrival</th><th>Aircraft</th><th>Status</th><th>Actions</th></tr></thead><tbody id="flights-tbody"></tbody></table></div><div id="flight-detail" style="margin-top:1rem"></div>`;
+            const res = await fetch(`${API}/flights/`, { headers: authHeaders() });
+            allFlights = await res.json();
+            renderFlights(allFlights);
+        }
+        let currentFlightFilter = 'all';
+        function setFlightFilter(f) { currentFlightFilter = f; document.querySelectorAll('#flight-filters .filter-pill').forEach(p => p.classList.toggle('active', p.dataset.filter === f)); filterFlights(); }
+        function filterFlights() {
+            const q = (document.getElementById('flight-search')?.value||'').toLowerCase();
+            renderFlights(allFlights.filter(f => { const ms = f.flight_number.toLowerCase().includes(q) || f.departure_airport.toLowerCase().includes(q) || f.arrival_airport.toLowerCase().includes(q); const mf = currentFlightFilter === 'all' || f.status === currentFlightFilter; return ms && mf; }));
+        }
+        function renderFlights(flights) {
+            const tbody = document.getElementById('flights-tbody'); if (!tbody) return;
+            const sb = { scheduled:'badge-blue', arrived:'badge-green', departed:'badge-yellow', cancelled:'badge-red', delayed:'badge-yellow' };
+            tbody.innerHTML = flights.map(f => `<tr onclick="showFlightDetail(${f.id})" style="cursor:pointer"><td><strong>${f.flight_number}</strong></td><td>${f.departure_airport} → ${f.arrival_airport}</td><td>${formatDate(f.departure_time)}</td><td>${formatDate(f.arrival_time)}</td><td>${f.aircraft_type||'-'}</td><td><span class="badge ${sb[f.status]||'badge-gray'}">${f.status}</span></td><td class="row-actions"><button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();editFlight(${f.id})">✏️</button><button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();deleteFlight(${f.id})">🗑️</button></td></tr>`).join('');
+            if (!flights.length) tbody.innerHTML = '<tr><td colspan="7"><div class="empty-state"><p>No flights match your search</p></div></td></tr>';
+        }
+        async function showFlightDetail(id) {
+            const f = allFlights.find(fl => fl.id === id); if (!f) return;
+            document.getElementById('flight-detail').innerHTML = `<div class="detail-panel"><h4 style="margin-bottom:1rem">✈️ ${f.flight_number} Details</h4><div style="display:grid;grid-template-columns:1fr 1fr;gap:0.5rem">${[['Departure',f.departure_airport],['Arrival',f.arrival_airport],['Departs',formatDate(f.departure_time)],['Arrives',formatDate(f.arrival_time)],['Aircraft',f.aircraft_type||'N/A'],['Status',f.status]].map(([l,v])=>`<div style="display:flex;justify-content:space-between;padding:0.4rem 0;border-bottom:1px solid rgba(51,65,85,0.3)"><span style="color:var(--text-dim);font-size:0.85rem">${l}</span><span style="font-weight:500">${v}</span></div>`).join('')}</div><div style="margin-top:1rem;display:flex;gap:0.5rem"><button class="btn btn-primary btn-sm" onclick="navigateTo('scheduler')">🤖 Auto-Assign Crew</button><button class="btn btn-ghost btn-sm" onclick="document.getElementById('flight-detail').innerHTML=''">Close</button></div></div>`;
+            logActivity('flight', `Viewed flight ${f.flight_number}`);
+        }
+
+        // ===== CREW =====
+        async function loadCrewPage() {
+            const mc = document.getElementById('main-content');
+            mc.innerHTML = `<div class="table-header"><h3>👥 Crew Management</h3><div style="display:flex;gap:0.8rem;align-items:center"><div class="search-box"><span class="icon">🔍</span><input type="text" id="crew-search" placeholder="Search crew..." oninput="filterCrew()"></div><button class="btn btn-success btn-sm" onclick="showAddCrewModal()">+ Add Crew</button></div></div>
+            <div class="table-container"><table><thead><tr><th>Employee ID</th><th>Position</th><th>Base Airport</th><th>License</th><th>Status</th><th>Actions</th></tr></thead><tbody id="crew-tbody"></tbody></table></div>`;
+            const res = await fetch(`${API}/crew/`, { headers: authHeaders() });
+            allCrew = await res.json();
+            renderCrew(allCrew);
+        }
+        function filterCrew() { const q = (document.getElementById('crew-search')?.value||'').toLowerCase(); renderCrew(allCrew.filter(c => c.employee_id.toLowerCase().includes(q) || c.position.toLowerCase().includes(q) || c.base_airport.toLowerCase().includes(q))); }
+        function renderCrew(crew) {
+            const tbody = document.getElementById('crew-tbody'); if (!tbody) return;
+            tbody.innerHTML = crew.map(c => `<tr><td><strong>${c.employee_id}</strong></td><td>${formatPosition(c.position)}</td><td>${c.base_airport}</td><td>${c.license_number||'-'}</td><td><span class="badge ${c.is_available?'badge-green':'badge-red'}">${c.is_available?'● Available':'● Off-duty'}</span></td><td class="row-actions"><button class="btn btn-ghost btn-sm" onclick="goToCrewFatigue(${c.id})" title="Check Fatigue">🧠</button><button class="btn btn-ghost btn-sm" onclick="toggleCrewAvailability(${c.id},${!c.is_available})" title="Toggle">${c.is_available?'🔴':'🟢'}</button></td></tr>`).join('');
+        }
+        function goToCrewFatigue(id) { navigateTo('fatigue'); setTimeout(() => { const s = document.getElementById('fatigue-crew-select'); if (s) { s.value = id; loadFatigue(); } }, 300); }
+        async function toggleCrewAvailability(id, newStatus) {
+            try { const r = await fetch(`${API}/crew/${id}`, { method: 'PUT', headers: authHeaders(), body: JSON.stringify({ is_available: newStatus }) }); if (!r.ok) throw new Error('Failed'); showToast(`Crew member ${newStatus?'activated':'set off-duty'}`, 'success'); logActivity('crew', 'Updated crew availability'); loadCrewPage(); } catch(e) { showToast(e.message, 'error'); }
+        }
+
+        // ===== ASSIGNMENTS =====
+        async function loadAssignmentsPage() {
+            const mc = document.getElementById('main-content');
+            mc.innerHTML = `<div class="table-header"><h3>📋 Crew Assignments</h3><button class="btn btn-primary btn-sm" onclick="showAssignCrewModal()">+ Assign Crew</button></div><div class="table-container"><table><thead><tr><th>Flight</th><th>Crew Member</th><th>Role</th><th>Status</th></tr></thead><tbody id="assign-tbody"><tr><td colspan="4"><div class="spinner"></div></td></tr></tbody></table></div>`;
+            try {
+                const r = await fetch(`${API}/assignments/`, { headers: authHeaders() }); const data = await r.json();
+                document.getElementById('assign-tbody').innerHTML = data.length ? data.map(a => `<tr><td><strong>${a.flight_id}</strong></td><td>${a.crew_member_id}</td><td>${formatPosition(a.role_on_flight||'N/A')}</td><td><span class="badge badge-green">${a.status||'Active'}</span></td></tr>`).join('') : '<tr><td colspan="4"><div class="empty-state"><p>No assignments yet. Use Auto-Scheduler!</p></div></td></tr>';
+            } catch(e) { document.getElementById('assign-tbody').innerHTML = `<tr><td colspan="4"><div class="empty-state"><p>${e.message}</p></div></td></tr>`; }
+        }
+
+        // ===== FATIGUE =====
+        async function loadFatiguePage() {
+            const mc = document.getElementById('main-content');
+            mc.innerHTML = `<div class="table-header"><h3>🧠 Fatigue Monitor</h3><button class="btn btn-ghost btn-sm" onclick="loadFleetFatigue()">View Fleet Overview</button></div><p style="color:var(--text-dim);margin-bottom:1rem;font-size:0.9rem">Select a crew member to view their real-time fatigue score. The algorithm uses 7 factors: flight hours, rest periods, consecutive flights, night duty, timezone crossings, and more.</p><div class="form-group" style="max-width:350px;margin-bottom:1.5rem"><label>Select Crew Member</label><select id="fatigue-crew-select" onchange="loadFatigue()"><option value="">-- Choose a crew member --</option></select></div><div id="fatigue-display"></div><div id="fleet-fatigue" style="margin-top:1.5rem"></div>`;
+            const res = await fetch(`${API}/crew/`, { headers: authHeaders() }); allCrew = await res.json();
+            document.getElementById('fatigue-crew-select').innerHTML = '<option value="">-- Choose a crew member --</option>' + allCrew.map(c => `<option value="${c.id}">${c.employee_id} — ${formatPosition(c.position)} (${c.base_airport})</option>`).join('');
+        }
+        async function loadFatigue() {
+            const id = document.getElementById('fatigue-crew-select').value;
+            if (!id) { document.getElementById('fatigue-display').innerHTML = ''; return; }
+            document.getElementById('fatigue-display').innerHTML = '<div style="text-align:center;padding:2rem"><div class="spinner"></div></div>';
+            const res = await fetch(`${API}/analytics/fatigue/${id}`, { headers: authHeaders() }); const data = await res.json();
+            const sc = data.risk_level==='LOW'?'var(--success)':data.risk_level==='MODERATE'?'var(--warning)':'var(--danger)';
+            const rc = data.risk_level==='LOW'?'':data.risk_level==='MODERATE'?'warning':'danger';
+            document.getElementById('fatigue-display').innerHTML = `<div class="fatigue-card animate-in"><div class="fatigue-header"><div><h3 style="margin-bottom:0.3rem">${data.employee_id}</h3><span class="badge ${data.risk_level==='LOW'?'badge-green':data.risk_level==='MODERATE'?'badge-yellow':'badge-red'}">● ${data.risk_level} RISK</span></div><div><div class="fatigue-score" style="color:${sc}">${data.fatigue_score}</div><div style="font-size:0.72rem;color:var(--text-dim);text-align:right">out of 10.0</div></div></div><div class="fatigue-bar"><div class="fatigue-bar-fill" style="width:${Math.min(data.fatigue_score*10,100)}%;background:${sc}"></div></div><div style="display:flex;justify-content:space-between;font-size:0.72rem;color:var(--text-dim)"><span>Safe (0)</span><span>Critical (10)</span></div><div class="section-title">Contributing Factors</div><div class="factors-grid"><div class="factor"><div class="name">Flight Hours (72h)</div><div class="val">${data.factors.flight_hours_72h}h</div></div><div class="factor"><div class="name">Hours Factor</div><div class="val" style="color:${fc(data.factors.hours_factor,3)}">${data.factors.hours_factor} / 3.0</div></div><div class="factor"><div class="name">Flights (24h)</div><div class="val">${data.factors.flights_last_24h}</div></div><div class="factor"><div class="name">Consecutive</div><div class="val" style="color:${fc(data.factors.consecutive_factor,2.5)}">${data.factors.consecutive_factor} / 2.5</div></div><div class="factor"><div class="name">Rest Factor</div><div class="val" style="color:${fc(data.factors.rest_factor,2.5)}">${data.factors.rest_factor} / 2.5</div></div><div class="factor"><div class="name">Night Flights</div><div class="val" style="color:${fc(data.factors.night_flight_factor,1)}">${data.factors.night_flight_factor} / 1.0</div></div><div class="factor"><div class="name">Timezone Stress</div><div class="val" style="color:${fc(data.factors.timezone_stress_factor,1)}">${data.factors.timezone_stress_factor} / 1.0</div></div></div><div class="recommendation ${rc}">💡 <strong>Recommendation:</strong> ${data.recommendation}</div></div>`;
+            logActivity('fatigue', `Checked fatigue for ${data.employee_id}`);
+        }
+        function fc(val, max) { const r = val/max; return r < 0.3 ? 'var(--success)' : r < 0.7 ? 'var(--warning)' : 'var(--danger)'; }
+        async function loadFleetFatigue() {
+            const d = document.getElementById('fleet-fatigue'); d.innerHTML = '<div style="text-align:center"><div class="spinner"></div></div>';
+            try {
+                const r = await fetch(`${API}/analytics/fatigue`, { headers: authHeaders() }); const data = await r.json();
+                d.innerHTML = `<div class="fatigue-card"><h4 style="margin-bottom:1rem">Fleet Fatigue Scores</h4>${(data.crew_fatigue_scores||[]).map(s => { const c = s.risk_level==='LOW'?'var(--success)':s.risk_level==='MODERATE'?'var(--warning)':'var(--danger)'; return `<div style="display:flex;align-items:center;gap:1rem;padding:0.5rem 0;border-bottom:1px solid rgba(51,65,85,0.3)"><strong style="min-width:80px;font-size:0.85rem">${s.employee_id}</strong><div style="flex:1;height:8px;background:var(--bg-dark);border-radius:4px;overflow:hidden"><div style="height:100%;width:${s.fatigue_score*10}%;background:${c};border-radius:4px;transition:width 1s"></div></div><span style="color:${c};font-weight:700;min-width:30px">${s.fatigue_score}</span><span class="badge ${s.risk_level==='LOW'?'badge-green':s.risk_level==='MODERATE'?'badge-yellow':'badge-red'}">${s.risk_level}</span></div>`; }).join('')}${data.summary?`<div class="recommendation" style="margin-top:1rem;font-size:0.85rem">📊 ${data.summary}</div>`:''}</div>`;
+            } catch(e) { d.innerHTML = `<div class="empty-state"><p>${e.message}</p></div>`; }
+        }
+
+        // ===== SCHEDULER =====
+        async function loadSchedulerPage() {
+            const mc = document.getElementById('main-content');
+            mc.innerHTML = `<div class="table-header"><h3>🤖 Intelligent Auto-Scheduler</h3></div><p style="color:var(--text-dim);margin-bottom:1rem;font-size:0.9rem">The AI scores each crew member (0-100) based on availability, fatigue, base proximity, experience, and workload balance.</p><div style="display:flex;gap:1rem;align-items:flex-end;margin-bottom:1.5rem;flex-wrap:wrap"><div class="form-group" style="min-width:250px"><label>Select Flight</label><select id="scheduler-flight-select"><option value="">-- Choose a flight --</option></select></div><button class="btn btn-primary" onclick="getSuggestions()">🔍 Get Suggestions</button><button class="btn btn-success" onclick="autoAssign()">⚡ Auto-Assign</button></div><div id="scheduler-display"></div><div class="section-title" style="margin-top:2rem">⏳ Unassigned Flights</div><div id="unassigned-flights"></div>`;
+            const res = await fetch(`${API}/flights/`, { headers: authHeaders() }); allFlights = await res.json();
+            document.getElementById('scheduler-flight-select').innerHTML = '<option value="">-- Choose a scheduled flight --</option>' + allFlights.filter(f => f.status==='scheduled').map(f => `<option value="${f.id}">${f.flight_number} — ${f.departure_airport} → ${f.arrival_airport} (${formatDate(f.departure_time)})</option>`).join('');
+            loadUnassigned();
+        }
+        async function getSuggestions() {
+            const id = document.getElementById('scheduler-flight-select').value;
+            if (!id) { showToast('Select a flight first', 'warning'); return; }
+            document.getElementById('scheduler-display').innerHTML = '<div style="text-align:center;padding:2rem"><div class="spinner"></div> Analyzing...</div>';
+            const res = await fetch(`${API}/scheduler/suggest/${id}`, { headers: authHeaders() }); const data = await res.json();
+            let html = `<div class="fatigue-card animate-in"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem"><div><h3>${data.flight_number}</h3><span style="color:var(--text-dim);font-size:0.85rem">${data.route} • ${formatDate(data.departure_time)}</span></div></div>`;
+            for (const [role, cands] of Object.entries(data.recommended_crew)) {
+                html += `<div class="section-title">${formatRole(role)} (${cands.length} candidates)</div>`;
+                if (!cands.length) html += `<div style="color:var(--text-dim);font-size:0.9rem;padding:0.5rem">No eligible candidates</div>`;
+                cands.forEach((c,i) => { const sc = c.suitability_score>=70?'var(--success)':c.suitability_score>=40?'var(--warning)':'var(--danger)'; html += `<div class="crew-suggestion"><div class="rank">${i+1}</div><div><strong>${c.employee_id}</strong><div style="font-size:0.78rem;color:var(--text-dim)">${c.position} • Base: ${c.base_airport}</div></div><div class="score" style="color:${sc}">${c.suitability_score}</div></div>`; });
+            }
+            html += `</div>`; document.getElementById('scheduler-display').innerHTML = html;
+            logActivity('scheduler', `Got suggestions for ${data.flight_number}`);
+        }
+        async function autoAssign() {
+            const id = document.getElementById('scheduler-flight-select').value;
+            if (!id) { showToast('Select a flight first', 'warning'); return; }
+            document.getElementById('scheduler-display').innerHTML = '<div style="text-align:center;padding:2rem"><div class="spinner"></div> Auto-assigning...</div>';
+            const res = await fetch(`${API}/scheduler/auto-assign/${id}`, { method:'POST', headers: authHeaders() }); const data = await res.json();
+            let html = `<div class="fatigue-card animate-in"><h3>Auto-Assignment Result</h3><div style="margin-top:1rem;display:flex;align-items:center;gap:0.8rem"><span class="badge ${data.status==='complete'?'badge-green':'badge-yellow'}">${(data.status||'done').toUpperCase()}</span><span style="color:var(--text-muted)">${data.assignments_created||0} assignments created</span></div>`;
+            if (data.assignments?.length) { html += `<div class="section-title">✅ Assignments Made</div>`; data.assignments.forEach(a => { html += `<div class="crew-suggestion"><div class="rank" style="background:var(--success)">✓</div><div><strong>${a.employee_id}</strong><div style="font-size:0.78rem;color:var(--text-dim)">${formatRole(a.role_on_flight)}</div></div></div>`; }); }
+            if (data.errors?.length) html += `<div class="recommendation danger">⚠️ ${data.errors.join('<br>')}</div>`;
+            html += `</div>`; document.getElementById('scheduler-display').innerHTML = html;
+            showToast(`Auto-assigned ${data.assignments_created||0} crew`, 'success');
+            logActivity('scheduler', 'Auto-assigned crew');
+        }
+        async function loadUnassigned() {
+            try { const r = await fetch(`${API}/scheduler/unassigned`, { headers: authHeaders() }); const data = await r.json();
+                if (!data.length) { document.getElementById('unassigned-flights').innerHTML = '<div class="recommendation">✅ All flights fully staffed!</div>'; return; }
+                document.getElementById('unassigned-flights').innerHTML = data.map(f => `<div class="crew-suggestion"><div><strong>${f.flight_number}</strong> ${f.route}<div style="font-size:0.78rem;color:var(--text-dim)">${formatDate(f.departure_time)} • ${f.crew_assigned} assigned</div></div><div style="margin-left:auto;display:flex;align-items:center;gap:0.5rem"><span class="badge badge-red">${f.missing_roles.join(', ')}</span><button class="btn btn-primary btn-sm" onclick="document.getElementById('scheduler-flight-select').value='${f.flight_id}';autoAssign()">⚡ Fix</button></div></div>`).join('');
+            } catch { document.getElementById('unassigned-flights').innerHTML = '<div class="empty-state"><p>Admin access required</p></div>'; }
+        }
+
+        // ===== CONFLICTS =====
+        async function loadConflictsPage() {
+            const mc = document.getElementById('main-content');
+            mc.innerHTML = `<div class="table-header"><h3>⚠️ Scheduling Conflict Detector</h3><button class="btn btn-warning" onclick="runConflictCheck()">🔍 Run Full Check</button></div><p style="color:var(--text-dim);margin-bottom:1.5rem;font-size:0.9rem">Detects overlapping flights, insufficient rest, and duty hour violations.</p><div id="conflicts-display"><div style="text-align:center;padding:2rem"><div class="spinner"></div></div></div>`;
+            runConflictCheck();
+        }
+        async function runConflictCheck() {
+            const d = document.getElementById('conflicts-display');
+            d.innerHTML = '<div style="text-align:center;padding:2rem"><div class="spinner"></div> Scanning...</div>';
+            const res = await fetch(`${API}/assignments/conflicts`, { headers: authHeaders() }); const data = await res.json();
+            if (!data.has_conflicts) {
+                d.innerHTML = `<div class="fatigue-card animate-in" style="text-align:center"><div style="font-size:4rem">✅</div><h3 style="margin-top:0.5rem;color:var(--success)">No Scheduling Conflicts!</h3><p style="color:var(--text-dim);margin-top:0.5rem">All assignments comply with safety rules.</p><div style="margin-top:1rem;display:flex;justify-content:center;gap:1rem"><span class="badge badge-green">✓ No overlaps</span><span class="badge badge-green">✓ Rest OK</span><span class="badge badge-green">✓ Duty hours OK</span></div></div>`;
+            } else {
+                d.innerHTML = `<div class="fatigue-card animate-in"><h3 style="color:var(--danger)">⚠️ ${data.conflicts.length} Conflict${data.conflicts.length>1?'s':''} Detected</h3><p style="color:var(--text-dim);margin:0.5rem 0 1rem">These need immediate attention.</p>${data.conflicts.map((c,i) => `<div class="recommendation danger" style="margin-top:0.6rem"><strong>#${i+1} — ${c.employee_id}</strong><br><span style="font-size:0.82rem">${c.conflict_type.replace(/_/g,' ').toUpperCase()}</span><br><span style="font-size:0.82rem;opacity:0.8">${c.details}</span></div>`).join('')}</div>`;
+            }
+            logActivity('conflicts', `Check: ${data.has_conflicts?data.conflicts.length+' issues':'all clear'}`);
+            checkConflictsCount();
+        }
+
+        // ===== WORKLOAD =====
+        async function loadWorkloadPage() {
+            const mc = document.getElementById('main-content');
+            mc.innerHTML = `<div class="table-header"><h3>📈 Crew Workload Analysis</h3><div style="display:flex;gap:0.5rem;align-items:center"><label style="font-size:0.85rem;color:var(--text-muted)">Period:</label><select id="workload-days" onchange="loadWorkloadData()" style="padding:0.3rem 0.6rem;background:var(--bg-dark);border:1px solid var(--border);border-radius:0.3rem;color:var(--text);font-size:0.85rem"><option value="7">7 days</option><option value="14">14 days</option><option value="30" selected>30 days</option></select></div></div><p style="color:var(--text-dim);margin-bottom:1.5rem;font-size:0.9rem">Analyze workload distribution to ensure fair scheduling and prevent burnout.</p><div id="workload-display"><div style="text-align:center;padding:2rem"><div class="spinner"></div></div></div>`;
+            loadWorkloadData();
+        }
+        async function loadWorkloadData() {
+            const days = document.getElementById('workload-days')?.value||30;
+            const d = document.getElementById('workload-display');
+            try { const r = await fetch(`${API}/analytics/workload?days=${days}`, { headers: authHeaders() }); const data = await r.json();
+                const mx = Math.max(...(data.crew_workload||[]).map(w => w.total_flight_hours||0), 1);
+                d.innerHTML = `<div class="fatigue-card"><h4>Crew Flight Hours (Last ${days} Days)</h4><div style="margin-top:1rem">${(data.crew_workload||[]).map(w => { const p=((w.total_flight_hours||0)/mx)*100; const c=p>80?'var(--danger)':p>50?'var(--warning)':'var(--success)'; return `<div style="display:flex;align-items:center;gap:1rem;padding:0.5rem 0;border-bottom:1px solid rgba(51,65,85,0.3)"><strong style="min-width:90px;font-size:0.85rem">${w.employee_id}</strong><div style="flex:1;height:10px;background:var(--bg-dark);border-radius:5px;overflow:hidden"><div style="height:100%;width:${p}%;background:${c};border-radius:5px;transition:width 1s"></div></div><span style="min-width:70px;text-align:right;font-weight:600;color:${c}">${w.total_flight_hours||0}h</span><span style="min-width:50px;text-align:right;font-size:0.8rem;color:var(--text-dim)">${w.total_flights||0} flights</span></div>`; }).join('')}</div></div>`;
+            } catch(e) { d.innerHTML = `<div class="empty-state"><p>${e.message}</p></div>`; }
+        }
+
+        // ===== ACTIVITY PAGE =====
+        function loadActivityPage() {
+            document.getElementById('main-content').innerHTML = `<div class="table-header"><h3>🕐 Activity Log</h3></div><p style="color:var(--text-dim);margin-bottom:1.5rem;font-size:0.9rem">Track all actions performed this session.</p><div class="fatigue-card">${activityLog.length ? `<div class="timeline">${activityLog.map(a => `<div class="timeline-item"><div class="time">${timeAgo(a.time)}</div><div class="event">${a.message}</div></div>`).join('')}</div>` : '<div class="empty-state"><div class="icon">📝</div><p>Activity appears as you interact</p></div>'}</div>`;
+        }
+
+        // ===== MODALS =====
+        function showAddFlightModal() {
+            showModal(`<h3>✈️ Add New Flight</h3><div class="form-group"><label>Flight Number</label><input type="text" id="new-flight-number" placeholder="e.g., SL-201"></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem"><div class="form-group"><label>Departure Airport</label><input type="text" id="new-flight-dep" placeholder="e.g., BOM"></div><div class="form-group"><label>Arrival Airport</label><input type="text" id="new-flight-arr" placeholder="e.g., DEL"></div></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem"><div class="form-group"><label>Departure Time</label><input type="datetime-local" id="new-flight-dep-time"></div><div class="form-group"><label>Arrival Time</label><input type="datetime-local" id="new-flight-arr-time"></div></div><div class="form-group"><label>Aircraft Type</label><input type="text" id="new-flight-aircraft" placeholder="e.g., Boeing 737-800"></div><div class="modal-actions"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="createFlight()">Create Flight</button></div>`);
+        }
+        async function createFlight() {
+            const body = { flight_number: document.getElementById('new-flight-number').value, departure_airport: document.getElementById('new-flight-dep').value, arrival_airport: document.getElementById('new-flight-arr').value, departure_time: document.getElementById('new-flight-dep-time').value, arrival_time: document.getElementById('new-flight-arr-time').value, aircraft_type: document.getElementById('new-flight-aircraft').value, status: 'scheduled' };
+            if (!body.flight_number || !body.departure_airport || !body.arrival_airport) { showToast('Fill all required fields', 'warning'); return; }
+            try { const r = await fetch(`${API}/flights/`, { method:'POST', headers: authHeaders(), body: JSON.stringify(body) }); if (!r.ok) { const e = await r.json(); throw new Error(e.detail||'Failed'); } closeModal(); showToast(`Flight ${body.flight_number} created!`, 'success'); logActivity('flight', `Created ${body.flight_number}`); loadFlightsPage(); } catch(e) { showToast(e.message, 'error'); }
+        }
+        function showAddCrewModal() {
+            showModal(`<h3>👥 Add New Crew Member</h3><div class="form-group"><label>Employee ID</label><input type="text" id="new-crew-empid" placeholder="e.g., EMP-012"></div><div class="form-group"><label>Position</label><select id="new-crew-position"><option value="captain">Captain</option><option value="first_officer">First Officer</option><option value="senior_cabin_crew">Senior Cabin Crew</option><option value="cabin_crew">Cabin Crew</option></select></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem"><div class="form-group"><label>Base Airport</label><input type="text" id="new-crew-base" placeholder="e.g., BOM"></div><div class="form-group"><label>License Number</label><input type="text" id="new-crew-license" placeholder="Optional"></div></div><div class="modal-actions"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button><button class="btn btn-success" onclick="createCrew()">Add Crew Member</button></div>`);
+        }
+        async function createCrew() {
+            const body = { employee_id: document.getElementById('new-crew-empid').value, position: document.getElementById('new-crew-position').value, base_airport: document.getElementById('new-crew-base').value, license_number: document.getElementById('new-crew-license').value||null, is_available: true };
+            if (!body.employee_id || !body.base_airport) { showToast('Fill all required fields', 'warning'); return; }
+            try { const r = await fetch(`${API}/crew/`, { method:'POST', headers: authHeaders(), body: JSON.stringify(body) }); if (!r.ok) { const e = await r.json(); throw new Error(e.detail||'Failed'); } closeModal(); showToast(`Crew ${body.employee_id} added!`, 'success'); logActivity('crew', `Added ${body.employee_id}`); loadCrewPage(); } catch(e) { showToast(e.message, 'error'); }
+        }
+        function showAssignCrewModal() {
+            showModal(`<h3>📋 Assign Crew to Flight</h3><p style="color:var(--text-dim);font-size:0.85rem;margin-bottom:1rem">Tip: Use Auto-Scheduler for intelligent suggestions!</p><div class="form-group"><label>Flight</label><select id="assign-flight">${allFlights.map(f=>`<option value="${f.id}">${f.flight_number} (${f.departure_airport}→${f.arrival_airport})</option>`).join('')}</select></div><div class="form-group"><label>Crew Member</label><select id="assign-crew">${allCrew.map(c=>`<option value="${c.id}">${c.employee_id} — ${formatPosition(c.position)}</option>`).join('')}</select></div><div class="form-group"><label>Role on Flight</label><select id="assign-role"><option value="pilot">Pilot</option><option value="co_pilot">Co-Pilot</option><option value="lead_cabin">Lead Cabin Crew</option><option value="cabin_crew">Cabin Crew</option></select></div><div class="modal-actions"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="createAssignment()">Assign</button></div>`);
+        }
+        async function createAssignment() {
+            const body = { flight_id: parseInt(document.getElementById('assign-flight').value), crew_member_id: parseInt(document.getElementById('assign-crew').value), role_on_flight: document.getElementById('assign-role').value };
+            try { const r = await fetch(`${API}/assignments/`, { method:'POST', headers: authHeaders(), body: JSON.stringify(body) }); if (!r.ok) { const e = await r.json(); throw new Error(e.detail||'Failed'); } closeModal(); showToast('Crew assigned!', 'success'); logActivity('assignment', 'Created assignment'); loadAssignmentsPage(); } catch(e) { showToast(e.message, 'error'); }
+        }
+        function editFlight(id) {
+            const f = allFlights.find(fl=>fl.id===id); if (!f) return;
+            showModal(`<h3>✏️ Edit ${f.flight_number}</h3><div class="form-group"><label>Status</label><select id="edit-flight-status"><option value="scheduled" ${f.status==='scheduled'?'selected':''}>Scheduled</option><option value="departed" ${f.status==='departed'?'selected':''}>Departed</option><option value="arrived" ${f.status==='arrived'?'selected':''}>Arrived</option><option value="cancelled" ${f.status==='cancelled'?'selected':''}>Cancelled</option><option value="delayed" ${f.status==='delayed'?'selected':''}>Delayed</option></select></div><div class="form-group"><label>Aircraft Type</label><input type="text" id="edit-flight-aircraft" value="${f.aircraft_type||''}"></div><div class="modal-actions"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="updateFlight(${id})">Save</button></div>`);
+        }
+        async function updateFlight(id) {
+            const body = { status: document.getElementById('edit-flight-status').value, aircraft_type: document.getElementById('edit-flight-aircraft').value };
+            try { const r = await fetch(`${API}/flights/${id}`, { method:'PUT', headers: authHeaders(), body: JSON.stringify(body) }); if (!r.ok) throw new Error('Failed'); closeModal(); showToast('Flight updated!', 'success'); logActivity('flight', 'Updated flight'); loadFlightsPage(); } catch(e) { showToast(e.message, 'error'); }
+        }
+        async function deleteFlight(id) {
+            if (!confirm('Delete this flight?')) return;
+            try { const r = await fetch(`${API}/flights/${id}`, { method:'DELETE', headers: authHeaders() }); if (!r.ok) throw new Error('Failed'); showToast('Flight deleted', 'info'); logActivity('flight', 'Deleted flight'); loadFlightsPage(); } catch(e) { showToast(e.message, 'error'); }
+        }
+
+        // ===== GUIDED TOUR =====
+        const tourSteps = [
+            { target: '.navbar-brand', title: 'Welcome to SkyLine!', text: 'This is your Airline Crew & Flight Management System. It uses AI to schedule crew safely and efficiently.' },
+            { target: '.nav-item[data-nav="dashboard"]', title: '📊 Dashboard', text: 'Real-time overview: fleet status, crew utilization, fatigue levels, and upcoming flights at a glance.' },
+            { target: '.nav-item[data-nav="flights"]', title: '🛫 Flights', text: 'View, search, filter, create, edit, and delete flights. Click any row for details.' },
+            { target: '.nav-item[data-nav="crew"]', title: '👥 Crew', text: 'Manage crew roster. Toggle availability, check fatigue scores, add new members.' },
+            { target: '.nav-item[data-nav="fatigue"]', title: '🧠 Fatigue Monitor', text: 'Our algorithm scores fatigue 0-10 using flight hours, rest periods, consecutive flights, night duty, and timezone stress.' },
+            { target: '.nav-item[data-nav="scheduler"]', title: '🤖 Auto-Scheduler', text: 'AI scores crew 0-100 for suitability. One click to auto-assign the best available crew.' },
+            { target: '.nav-item[data-nav="conflicts"]', title: '⚠️ Conflicts', text: 'Detects overlapping flights, insufficient rest, and exceeded duty hours automatically.' },
+            { target: '.quick-actions', title: '⚡ Pro Tips', text: 'Press Ctrl+K for command palette. Number keys 1-6 for quick navigation. Take this tour anytime!' },
+        ];
+        let tourIndex = 0;
+        function startTour() { tourIndex = 0; showTourStep(); }
+        function showTourStep() {
+            if (tourIndex >= tourSteps.length) { endTour(); return; }
+            const step = tourSteps[tourIndex]; const target = document.querySelector(step.target);
+            document.querySelectorAll('.tour-highlight').forEach(el => el.classList.remove('tour-highlight'));
+            document.getElementById('tour-overlay').classList.add('active');
+            const tooltip = document.getElementById('tour-tooltip');
+            if (target) { target.classList.add('tour-highlight'); const rect = target.getBoundingClientRect(); tooltip.style.top = Math.min(rect.bottom + 12, window.innerHeight - 250) + 'px'; tooltip.style.left = Math.min(rect.right + 12, window.innerWidth - 400) + 'px'; }
+            tooltip.style.display = 'block';
+            tooltip.innerHTML = `<h4>${step.title}</h4><p>${step.text}</p><div class="tour-step">Step ${tourIndex+1} of ${tourSteps.length}</div><div class="tour-actions"><button class="btn btn-ghost btn-sm" onclick="endTour()">Skip</button>${tourIndex>0?'<button class="btn btn-ghost btn-sm" onclick="tourPrev()">← Back</button>':''}<button class="btn btn-primary btn-sm" onclick="tourNext()">${tourIndex===tourSteps.length-1?'Finish ✓':'Next →'}</button></div>`;
+        }
+        function tourNext() { tourIndex++; showTourStep(); }
+        function tourPrev() { tourIndex--; showTourStep(); }
+        function endTour() { document.getElementById('tour-overlay').classList.remove('active'); document.getElementById('tour-tooltip').style.display='none'; document.querySelectorAll('.tour-highlight').forEach(el=>el.classList.remove('tour-highlight')); showToast('Tour complete! Press Ctrl+K for quick navigation.', 'success'); }
+
+        // ===== UTILS =====
+        function formatDate(dt) { if (!dt) return '-'; const d = new Date(dt); return d.toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'2-digit'})+' '+d.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',hour12:false}); }
+        function formatPosition(pos) { if (!pos) return 'N/A'; return pos.split('_').map(w=>w.charAt(0).toUpperCase()+w.slice(1)).join(' '); }
+        function formatRole(role) { const m = {pilot:'🧑‍✈️ Pilot',co_pilot:'👨‍✈️ Co-Pilot',cabin_crew:'👤 Cabin Crew',lead_cabin:'👤 Lead Cabin',senior_cabin_crew:'👤 Senior Cabin'}; return m[role]||formatPosition(role); }
+        function timeAgo(date) { const s=Math.floor((new Date()-new Date(date))/1000); if(s<60)return'just now';if(s<3600)return Math.floor(s/60)+'m ago';if(s<86400)return Math.floor(s/3600)+'h ago';return Math.floor(s/86400)+'d ago'; }
+
+        // Keyboard shortcuts
+        document.addEventListener('keydown', e => { if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT'||e.target.tagName==='TEXTAREA')return; if(e.key==='1')navigateTo('dashboard');if(e.key==='2')navigateTo('flights');if(e.key==='3')navigateTo('crew');if(e.key==='4')navigateTo('fatigue');if(e.key==='5')navigateTo('scheduler');if(e.key==='6')navigateTo('conflicts'); });
+        document.getElementById('login-password').addEventListener('keypress', e => { if(e.key==='Enter') login(); });
+
+        // Auto-login
+        tryAutoLogin();
+    </script>
+</body>
+</html>
